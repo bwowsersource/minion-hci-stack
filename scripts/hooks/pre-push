@@ -30,6 +30,7 @@ done
 
 cd "$(dirname "$0")/../.."
 
+echo "[release] pre-push hook: checking package versions before pushing base"
 head_before="$(git rev-parse HEAD)"
 node scripts/bump-versions.ts "$local_sha" || echo "[release] version bump failed; continuing without it" >&2
 if [ "$(git rev-parse HEAD)" != "$head_before" ]; then

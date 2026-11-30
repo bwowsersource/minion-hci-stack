@@ -2,6 +2,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import type { Needle, Whistle } from "cactus-needle";
 import { loadRuntimeModule } from "./runtime.ts";
 import { cactusCacheDir } from "./config.ts";
+
 import type {
   CactusCallRequest,
   CactusCallResponse,
@@ -269,7 +270,7 @@ export class CactusManager {
       case "needle.unload": {
         const pending = this.needle;
         this.needle = null;
-        if (pending) await pending.then((n) => n.close()).catch(() => {});
+        if (pending) await pending.then((n) => n.close()).catch(() => { });
         return { ok: true, value: "unloaded" };
       }
       case "needle.reset": {
@@ -348,7 +349,7 @@ export class CactusManager {
         await this.stopStream();
         const pending = this.whistle;
         this.whistle = null;
-        if (pending) await pending.then((w) => w.close()).catch(() => {});
+        if (pending) await pending.then((w) => w.close()).catch(() => { });
         return { ok: true, value: "unloaded" };
       }
       case "whistle.transcribe": {
@@ -460,7 +461,7 @@ export class CactusManager {
         const whistle = await this.getWhistle();
         const queue = new AsyncQueue<Float32Array>();
         const options = this.speechOptions(request.settings);
-        const live: LiveStream = { queue, done: Promise.resolve(), flush: () => {}, finalText: "", speechDetected: false };
+        const live: LiveStream = { queue, done: Promise.resolve(), flush: () => { }, finalText: "", speechDetected: false };
         this.live = live;
         live.done = (async () => {
           const committed: string[] = [];
@@ -688,7 +689,7 @@ export class CactusManager {
     await this.stopStream();
     const [needle, whistle] = [this.needle, this.whistle];
     this.needle = this.whistle = null;
-    await needle?.then((n) => n.close()).catch(() => {});
-    await whistle?.then((w) => w.close()).catch(() => {});
+    await needle?.then((n) => n.close()).catch(() => { });
+    await whistle?.then((w) => w.close()).catch(() => { });
   }
 }
