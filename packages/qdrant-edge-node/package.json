@@ -1,0 +1,48 @@
+{
+  "name": "@bwowsersource/qdrant-edge-node",
+  "version": "0.1.0",
+  "description": "Node.js binding for Qdrant Edge, the in-process vector search engine, with per-platform prebuilt binaries as optional dependencies.",
+  "main": "index.js",
+  "types": "index.d.ts",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "license": "UNLICENSED",
+  "files": [
+    "index.js",
+    "index.d.ts"
+  ],
+  "napi": {
+    "binaryName": "qdrant-edge-node",
+    "packageName": "@bwowsersource/qdrant-edge-node",
+    "targets": [
+      "aarch64-apple-darwin",
+      "x86_64-unknown-linux-gnu",
+      "aarch64-unknown-linux-gnu",
+      "x86_64-pc-windows-msvc"
+    ]
+  },
+  "scripts": {
+    "build": "napi build --platform --release",
+    "build:debug": "napi build --platform",
+    "create-npm-dirs": "napi create-npm-dirs",
+    "test": "node --test \"__test__/*.test.mjs\""
+  },
+  "optionalDependencies": {
+    "@bwowsersource/qdrant-edge-node-darwin-arm64": "0.1.0",
+    "@bwowsersource/qdrant-edge-node-linux-arm64-gnu": "0.1.0",
+    "@bwowsersource/qdrant-edge-node-linux-x64-gnu": "0.1.0",
+    "@bwowsersource/qdrant-edge-node-win32-x64-msvc": "0.1.0"
+  },
+  "devDependencies": {
+    "@napi-rs/cli": "^3.0.0"
+  },
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com",
+    "access": "restricted"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/bwowsersource/minion-hci-stack.git"
+  }
+}
