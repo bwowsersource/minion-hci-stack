@@ -1,6 +1,7 @@
 {
   "name": "minion-hci-stack-workspace",
   "private": true,
+  "license": "Apache-2.0",
   "type": "module",
   "engines": {
     "node": ">=22.18"

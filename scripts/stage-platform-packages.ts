@@ -11,7 +11,7 @@
  * `--no-build` stages an existing build/omnivoice instead of rebuilding it (a
  * missing build/llama is still built when the host needs one).
  */
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { buildLlama, LLAMA_OUT_DIR, llamaBuildNeeded } from "./build-llama.ts";
 import { buildOmniVoice } from "./build-omnivoice.ts";
@@ -31,6 +31,7 @@ const dir = join("packages", "platform", key);
 rmSync(dir, { recursive: true, force: true });
 mkdirSync(dir, { recursive: true });
 cpSync(from, join(dir, "omnivoice"), { recursive: true, dereference: true });
+for (const file of ["LICENSE", "NOTICE"]) copyFileSync(file, join(dir, file)); // the binaries inside are redistributed under it
 const hasLlama = existsSync(LLAMA_OUT_DIR);
 if (hasLlama) cpSync(LLAMA_OUT_DIR, join(dir, "llama"), { recursive: true, dereference: true });
 writeFileSync(
@@ -43,7 +44,7 @@ writeFileSync(
       license: main.license,
       os: [process.platform],
       cpu: [process.arch],
-      files: hasLlama ? ["omnivoice", "llama"] : ["omnivoice"],
+      files: hasLlama ? ["omnivoice", "llama", "NOTICE"] : ["omnivoice", "NOTICE"],
       publishConfig: main.publishConfig,
       repository: main.repository,
     },

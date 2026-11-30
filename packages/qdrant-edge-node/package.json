@@ -7,10 +7,11 @@
   "engines": {
     "node": ">=22.18"
   },
-  "license": "UNLICENSED",
+  "license": "Apache-2.0",
   "files": [
     "index.js",
-    "index.d.ts"
+    "index.d.ts",
+    "NOTICE"
   ],
   "napi": {
     "binaryName": "qdrant-edge-node",
@@ -38,8 +39,7 @@
     "@napi-rs/cli": "^3.0.0"
   },
   "publishConfig": {
-    "registry": "https://npm.pkg.github.com",
-    "access": "restricted"
+    "access": "public"
   },
   "repository": {
     "type": "git",

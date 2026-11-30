@@ -93,15 +93,16 @@ embedded platforms can take part. Run `npm run githooks:install` once per clone.
   `SKIP_VERSION_BUMP=1 git push` skips only the bump.
 - It then runs `scripts/publish-platform.sh`: it builds
   `omnivoice-tts` for *this* host, stages `@bwowsersource/minion-hci-stack-<os>-<arch>`
-  and publishes it to GitHub Packages, then publishes the main package if that
+  and publishes it to npm, then publishes the main package if that
   version isn't there yet. Push the same commit from each platform's machine to
   fill in every platform package. `SKIP_PUBLISH_HOOK=1 git push` skips the bump and the publish.
 - A new platform: add `<os>-<arch>` to `optionalDependencies` in
   `packages/minion-hci-stack/package.json` before pushing from that machine.
-- Auth: the script prompts you to paste a short-lived `write:packages` token (or
-  reads `NPM_PUBLISH_TOKEN` from the environment) and exports it as
-  `NODE_AUTH_TOKEN` for its run. Installing uses `NODE_AUTH_TOKEN`
-  (`read:packages`, see `.npmrc`) exported in your session.
+- Auth: the script prompts you to paste an npm access token that can publish to the
+  `@bwowsersource` scope (or reads `NPM_PUBLISH_TOKEN` from the environment) and
+  exports it as `NODE_AUTH_TOKEN` for its run, which is what `.npmrc` reads. Use a
+  granular token with "bypass 2FA" or an automation token: the script can't enter
+  one-time passwords. The packages are public, so installing needs no token.
 - Caching: an existing `build/omnivoice` is reused; pass `--force` to rebuild.
 
 - `@bwowsersource/qdrant-edge-node` (`packages/qdrant-edge-node`, a napi-rs binding) is
@@ -114,3 +115,11 @@ embedded platforms can take part. Run `npm run githooks:install` once per clone.
 Local: `npm install && npm run build:package && npm test`;
 `npm run publish -- --no-publish` builds and packs without publishing,
 `npm run publish -- --force` rebuilds `omnivoice-tts` first.
+
+## License
+
+Apache License 2.0; see [LICENSE](LICENSE) and [NOTICE](NOTICE). Every published package
+ships both files. The prebuilt binaries bundle third-party code under their own
+permissive licenses (for example the `qdrant-edge` crate is Apache-2.0; ggml and
+omnivoice.cpp are MIT). Model weights are not part of any package: they download from
+Hugging Face on first use under their own terms.

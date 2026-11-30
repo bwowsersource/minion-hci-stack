@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds omnivoice-tts for THIS host, stages its platform package and publishes
-# it to GitHub Packages. Also publishes the main package when its current
+# it to npm. Also publishes the main package when its current
 # version isn't on the registry yet (so whichever platform pushes first does it;
 # the others then add their platform package under the same version).
 #
@@ -10,10 +10,11 @@
 # take part: add `<platform>-<arch>` to optionalDependencies in
 # packages/minion-hci-stack/package.json and push from that machine.
 #
-# Publishing needs a short-lived token with write:packages. It is taken from
-# NPM_PUBLISH_TOKEN if set, otherwise you are prompted to paste it (no echo).
-# .npmrc uses the generic NODE_AUTH_TOKEN (the read:packages token for
-# installs); this script overwrites it with the publish token for its own run.
+# Publishing needs an npm access token that can write the @bwowsersource scope: a
+# granular token with "bypass 2FA" (this script can't enter one-time passwords) or
+# an automation token. It is taken from NPM_PUBLISH_TOKEN if set, otherwise you are
+# prompted to paste it (no echo). .npmrc reads it from NODE_AUTH_TOKEN, which this
+# script sets to the publish token for its own run.
 #
 # The qdrant-edge-node binding (packages/qdrant-edge-node) is built and published
 # the same way by publish_qdrant_edge below (scripts/stage-qdrant-edge.ts), before
@@ -66,7 +67,7 @@ PLATFORM_DIR="packages/platform/${KEY}"
 if [ "$NO_PUBLISH" = "0" ] && [ -z "${NPM_PUBLISH_TOKEN:-}" ]; then
 	# stdin belongs to git when run from the pre-push hook, so ask the terminal
 	if [ -r /dev/tty ] && [ -w /dev/tty ]; then
-		printf '[publish] paste NPM_PUBLISH_TOKEN (write:packages, input hidden): ' >/dev/tty
+		printf '[publish] paste NPM_PUBLISH_TOKEN (npm token with publish access, input hidden): ' >/dev/tty
 		read -rs NPM_PUBLISH_TOKEN </dev/tty
 		echo >/dev/tty
 	fi
@@ -77,8 +78,7 @@ if [ "$NO_PUBLISH" = "0" ] && [ -z "${NPM_PUBLISH_TOKEN:-}" ]; then
 fi
 
 NPMRC="$PWD/.npmrc"
-# .npmrc authenticates with NODE_AUTH_TOKEN (the read token on dev machines);
-# publishing overrides it with the publish token.
+# .npmrc authenticates with NODE_AUTH_TOKEN; point it at the publish token.
 export NODE_AUTH_TOKEN="${NPM_PUBLISH_TOKEN:-}"
 
 # npm prints nothing while it uploads, so report liveness and the outcome
