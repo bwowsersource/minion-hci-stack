@@ -5,6 +5,7 @@ The native inference stack behind prodash's minion, as one private package:
 - **node-llama-cpp** — runs the minion GGUF (`MinionInferenceRuntime`)
 - **cactus-needle** — the Needle and Whistle models (`CactusManager`)
 - **omnivoice-tts** — text to speech (`OmniVoiceManager`)
+- **onnxruntime-node** — text and image embeddings (`EmbeddingManager`)
 
 These are the parts with platform-specific builds. `omnivoice-tts` binaries ship in
 per-platform packages (`@bwowsersource/minion-hci-stack-<os>-<arch>`) listed as
@@ -20,7 +21,30 @@ import { configureStack, CactusManager, OmniVoiceManager, MinionInferenceRuntime
 configureStack({ assetsDir: "/path/to/data" }); // before first use
 ```
 
-Types shared with a UI (no native imports) live under `@bwowsersource/minion-hci-stack/protocol/{cactus,omnivoice,mic}`.
+Types shared with a UI (no native imports) live under `@bwowsersource/minion-hci-stack/protocol/{cactus,omnivoice,mic,embeddings}`.
+
+## Embeddings
+
+`EmbeddingManager` runs three ONNX models from Qdrant's FastEmbed list on onnxruntime-node (tokenizers are
+pure JS, images are decoded with sharp). Weights (about 670 MB) download into `<modelsDir>/embed-*/`, pinned to a
+commit and size-checked; `download(onProgress, models?)` can fetch just some of them.
+
+| Method | Model | Dimensions | Use |
+| --- | --- | --- | --- |
+| `embedText` | BAAI/bge-small-en-v1.5 (int8) | 384 | text → text search |
+| `embedImages` | CLIP ViT-B/32 vision | 512 | image → image search |
+| `embedTextForImages` | CLIP ViT-B/32 text | 512 | text query against `embedImages` vectors |
+
+Vectors are unit length (Cosine and Dot rank the same). `EMBEDDING_SHARD_VECTORS` in the protocol file is the
+matching named-vector config for a `@bwowsersource/qdrant-edge-node` shard:
+
+```ts
+const shard = await EdgeShard.create(dir, { vectors: EMBEDDING_SHARD_VECTORS });
+await shard.upsert([{ id: 1, vectors: { text: (await emb.embedText([note]))[0]! }, payload: { note } }]);
+await shard.upsert([{ id: 2, vectors: { image: (await emb.embedImages([path]))[0]! }, payload: { path } }]);
+const [q] = await emb.embedTextForImages(["two cats on a couch"]);
+const hits = await shard.query(q!, { using: "image", limit: 5 });
+```
 
 ## Runtime
 
@@ -74,6 +98,13 @@ embedded platforms can take part. Run `npm run githooks:install` once per clone.
   `NODE_AUTH_TOKEN` for its run. Installing uses `NODE_AUTH_TOKEN`
   (`read:packages`, see `.npmrc`) exported in your session.
 - Caching: an existing `build/omnivoice` is reused; pass `--force` to rebuild.
+
+- `@bwowsersource/qdrant-edge-node` (`packages/qdrant-edge-node`, a napi-rs binding) is
+  published by the same hook, with its own version, which `pre-commit` bumps when its
+  `src/`, `Cargo.toml`, `Cargo.lock` or `build.rs` change. `scripts/stage-qdrant-edge.ts`
+  builds it for this host (needs a Rust toolchain; without one it is skipped with a
+  warning) and stages `packages/qdrant-edge-node/npm/<platform>/`. A new platform: add
+  its napi target and `optionalDependencies` entry in that package's `package.json`.
 
 Local: `npm install && npm run build:package && npm test`;
 `npm run publish -- --no-publish` builds and packs without publishing,

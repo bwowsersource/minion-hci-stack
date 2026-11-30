@@ -7,3 +7,4 @@ export { MinionInferenceRuntime } from "./llama.ts";
 export type { DecideChoiceResult, GenerateTextResult } from "./llama.ts";
 export { CactusManager } from "./cactus.ts";
 export { OMNIVOICE_COMMAND_ENV, OmniVoiceManager } from "./omnivoice.ts";
+export { EmbeddingManager } from "./embeddings.ts";
