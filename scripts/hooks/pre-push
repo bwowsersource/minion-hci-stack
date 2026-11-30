@@ -8,7 +8,7 @@
 #    push is stopped; run `git push` again and it carries the bump.
 # 2. Publish: scripts/publish-platform.sh builds this host's native binaries, stages
 #    the platform packages and publishes them (and the main packages, if that version
-#    isn't published yet) to GitHub Packages. Best-effort: any failure there warns
+#    isn't published yet) to npm. Best-effort: any failure there warns
 #    and lets the push continue.
 #
 # Disable everything for a single push with: SKIP_PUBLISH_HOOK=1 git push

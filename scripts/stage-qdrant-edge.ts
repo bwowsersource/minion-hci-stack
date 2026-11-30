@@ -14,7 +14,7 @@
  * the host isn't a supported target); publish-platform.sh uses it.
  */
 import { spawnSync } from "node:child_process";
-import { copyFileSync, existsSync, readFileSync } from "node:fs";
+import { copyFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const PKG_DIR = join("packages", "qdrant-edge-node");
@@ -70,4 +70,10 @@ if (!existsSync(built)) throw new Error(`${built} not found; run without --no-bu
 npmRun("create-npm-dirs");
 if (!existsSync(join(outDir, "package.json"))) throw new Error(`napi did not create ${outDir}; is ${dirName} in napi.targets?`);
 copyFileSync(built, join(outDir, binary));
+// The compiled crates are redistributed under this repo's license; npm packs LICENSE by itself but NOTICE must be listed.
+for (const file of ["LICENSE", "NOTICE"]) copyFileSync(file, join(outDir, file));
+const platformManifestPath = join(outDir, "package.json");
+const platformManifest = JSON.parse(readFileSync(platformManifestPath, "utf-8"));
+if (!platformManifest.files.includes("NOTICE")) platformManifest.files.push("NOTICE");
+writeFileSync(platformManifestPath, `${JSON.stringify(platformManifest, null, 2)}\n`);
 console.log(`[stage-qdrant-edge] ${platformName}@${pkg.version} -> ${outDir}`);

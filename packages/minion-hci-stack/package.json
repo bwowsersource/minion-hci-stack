@@ -6,7 +6,7 @@
   "engines": {
     "node": ">=22.18"
   },
-  "license": "UNLICENSED",
+  "license": "Apache-2.0",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
@@ -26,7 +26,8 @@
   "files": [
     "src",
     "dist",
-    "!src/**/*.test.ts"
+    "!src/**/*.test.ts",
+    "NOTICE"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
@@ -52,8 +53,7 @@
     "typescript": "^5.7.0"
   },
   "publishConfig": {
-    "registry": "https://npm.pkg.github.com",
-    "access": "restricted"
+    "access": "public"
   },
   "repository": {
     "type": "git",
