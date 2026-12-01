@@ -1,6 +1,6 @@
 {
   "name": "@bwowsersource/minion-hci-stack",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "Native inference stack for the minion: node-llama-cpp, cactus-needle (Needle + Whistle) and omnivoice-tts, with per-platform binaries as optional dependencies.",
   "type": "module",
   "engines": {
@@ -39,14 +39,14 @@
     "@huggingface/tokenizers": "^0.2.0",
     "cactus-needle": "0.3.0",
     "node-llama-cpp": "^3.22.1",
-    "onnxruntime-node": "1.22.0",
+    "onnxruntime-node": "1.31.1",
     "sharp": "^0.35.6"
   },
   "optionalDependencies": {
-    "@bwowsersource/minion-hci-stack-darwin-arm64": "0.1.4",
-    "@bwowsersource/minion-hci-stack-linux-arm64": "0.1.4",
-    "@bwowsersource/minion-hci-stack-linux-x64": "0.1.4",
-    "@bwowsersource/minion-hci-stack-win32-x64": "0.1.4"
+    "@bwowsersource/minion-hci-stack-darwin-arm64": "0.1.5",
+    "@bwowsersource/minion-hci-stack-linux-arm64": "0.1.5",
+    "@bwowsersource/minion-hci-stack-linux-x64": "0.1.5",
+    "@bwowsersource/minion-hci-stack-win32-x64": "0.1.5"
   },
   "devDependencies": {
     "@types/node": "^22",
