@@ -6,6 +6,7 @@ The native inference stack behind prodash's minion, as one private package:
 - **cactus-needle** — the Needle and Whistle models (`CactusManager`)
 - **omnivoice-tts** — text to speech (`OmniVoiceManager`)
 - **onnxruntime-node** — text and image embeddings (`EmbeddingManager`)
+- **qdrant-edge-node** — in-process vector search (`@bwowsersource/qdrant-edge-node`, a separate package in `packages/qdrant-edge-node`)
 
 These are the parts with platform-specific builds. `omnivoice-tts` binaries ship in
 per-platform packages (`@bwowsersource/minion-hci-stack-<os>-<arch>`) listed as
@@ -45,6 +46,15 @@ await shard.upsert([{ id: 2, vectors: { image: (await emb.embedImages([path]))[0
 const [q] = await emb.embedTextForImages(["two cats on a couch"]);
 const hits = await shard.query(q!, { using: "image", limit: 5 });
 ```
+
+## Vector search (Qdrant Edge)
+
+`@bwowsersource/qdrant-edge-node` is a napi-rs binding for [Qdrant Edge](https://qdrant.tech/documentation/edge/),
+the embedded vector search engine. It is published separately, with its own version and per-platform binaries,
+and pairs with `EmbeddingManager`: embed with this stack, store and query in an `EdgeShard`. Vectors are
+`Float32Array`; config, payloads and filters are plain JSON. Edge has no background optimizer, so call
+`optimize()` after a batch of writes. See [packages/qdrant-edge-node](packages/qdrant-edge-node/README.md)
+for the full API and build notes (a Rust toolchain is needed to build it from source).
 
 ## Runtime
 
