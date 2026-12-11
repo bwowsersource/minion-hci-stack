@@ -1,6 +1,6 @@
 {
   "name": "@bwowsersource/minion-hci-stack",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "description": "Native inference stack for the minion: node-llama-cpp, cactus-needle (Needle + Whistle) and omnivoice-tts, with per-platform binaries as optional dependencies.",
   "type": "module",
   "engines": {
