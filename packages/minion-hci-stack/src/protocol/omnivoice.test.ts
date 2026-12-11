@@ -1,13 +1,9 @@
 import { test } from "node:test";
 import { expect } from "../../test/expect.ts";
 import {
-  DEFAULT_VOICE_PROFILE_KEY,
   buildTtsArgs,
   decodeWav,
   encodeWav16,
-  shouldReplaceVoiceReference,
-  voiceProfileFit,
-  voiceProfileKey,
 } from "./omnivoice.ts";
 
 const paths = { model: "/m/base.gguf", codec: "/m/codec.gguf", output: "/tmp/o.wav" };
@@ -61,37 +57,4 @@ test("decodeWav round-trips encodeWav16 and reports the sample rate", () => {
 test("decodeWav rejects non-WAV bytes", () => {
   expect(decodeWav(new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]))).toBeNull();
   expect(decodeWav(new Uint8Array(0))).toBeNull();
-});
-
-test("voiceProfileFit measures distance to the 10–15 second window", () => {
-  expect(voiceProfileFit(12)).toBe(0);
-  expect(voiceProfileFit(10)).toBe(0);
-  expect(voiceProfileFit(15)).toBe(0);
-  expect(voiceProfileFit(7)).toBe(3);
-  expect(voiceProfileFit(20)).toBe(5);
-  expect(voiceProfileFit(0)).toBe(Number.POSITIVE_INFINITY);
-});
-
-test("shouldReplaceVoiceReference picks the closest clip and locks once ideal", () => {
-  // No reference yet: any duration is an improvement.
-  expect(shouldReplaceVoiceReference(null, 3)).toBe(true);
-  // Closer to the window wins.
-  expect(shouldReplaceVoiceReference(4, 8)).toBe(true);
-  expect(shouldReplaceVoiceReference(8, 4)).toBe(false);
-  expect(shouldReplaceVoiceReference(20, 18)).toBe(true);
-  // A clip inside the window always wins, then locks.
-  expect(shouldReplaceVoiceReference(8, 12)).toBe(true);
-  expect(shouldReplaceVoiceReference(12, 2)).toBe(false);
-  expect(shouldReplaceVoiceReference(12, 14)).toBe(false);
-});
-
-test("voiceProfileKey concatenates and normalizes the design tags", () => {
-  expect(voiceProfileKey("Female, Low Pitch")).toBe("female,low pitch");
-  expect(voiceProfileKey("  female ,  low   pitch ")).toBe("female,low pitch");
-  // Tag order does not matter, and duplicate/empty tags drop out.
-  expect(voiceProfileKey("low pitch, female")).toBe(voiceProfileKey("female, low pitch"));
-  expect(voiceProfileKey("female,,female")).toBe("female");
-  // No tags, or an empty string, still resolves to one default profile.
-  expect(voiceProfileKey("")).toBe(DEFAULT_VOICE_PROFILE_KEY);
-  expect(voiceProfileKey(undefined)).toBe(DEFAULT_VOICE_PROFILE_KEY);
 });

@@ -1,5 +1,5 @@
 import { spawn, type ChildProcess } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -8,13 +8,8 @@ import {
   OMNIVOICE_GGUF_REPO,
   OMNIVOICE_WEIGHTS,
   buildTtsArgs,
-  decodeWav,
   encodeWav16,
-  hashString,
   omniVoiceFingerprint,
-  shouldReplaceVoiceReference,
-  voiceProfileFit,
-  voiceProfileKey,
 } from "./protocol/omnivoice.ts";
 import type { OmniVoiceProgressMessage, OmniVoiceRequest, OmniVoiceResponse } from "./protocol/omnivoice.ts";
 import { stackPaths } from "./config.ts";
@@ -68,21 +63,6 @@ function waitClose(proc: ChildProcess): Promise<void> {
 // 100. The cache key is the text itself (see ttsCache.ts).
 const TTS_CACHE_MAX_ENTRIES = 100;
 
-/**
- * The persisted voice-clone reference for one voice-profile preference: the
- * customization tags (`instruct`) form the key, and each profile keeps exactly
- * one reference recording — the one closest to the ideal 10–15 s window. Once a
- * recording lands inside that window it is locked in place.
- */
-type VoiceProfileReference = {
-  key: string;
-  tags: string;
-  text: string;
-  sampleRate: number;
-  durationSeconds: number;
-  ideal: boolean;
-};
-
 const BUILD_HINT = (dir: string) =>
   process.platform === "win32"
     ? `omnivoice-tts was not found. Build it once (needs git, cmake and Visual Studio Build Tools with "Desktop development with C++"):\n` +
@@ -100,8 +80,6 @@ export class OmniVoiceManager {
   private cancelled = false;
   private readonly weights;
   private readonly ttsCache: TtsDiskCache;
-  /** Loaded voice profiles, keyed by `voiceProfileKey`; null means "none yet". */
-  private readonly voiceProfiles = new Map<string, VoiceProfileReference | null>();
 
   private readonly sendProgress: (message: OmniVoiceProgressMessage) => void;
 
@@ -146,119 +124,9 @@ export class OmniVoiceManager {
     }
   }
 
-  private voiceProfileDir(): string {
-    return join(this.binDir, "voice-profiles");
-  }
-
-  private voiceProfilePaths(key: string): { json: string; pcm: string } {
-    const hash = hashString(key);
-    const dir = this.voiceProfileDir();
-    return { json: join(dir, `${hash}.json`), pcm: join(dir, `${hash}.pcm`) };
-  }
-
-  /** The stored reference for a profile, reading it from disk on first use. */
-  private loadVoiceProfile(key: string): VoiceProfileReference | null {
-    if (this.voiceProfiles.has(key)) return this.voiceProfiles.get(key) ?? null;
-    let value: VoiceProfileReference | null = null;
-    try {
-      const { json } = this.voiceProfilePaths(key);
-      if (existsSync(json)) {
-        const parsed = JSON.parse(readFileSync(json, "utf8")) as Partial<VoiceProfileReference>;
-        if (parsed.text && parsed.sampleRate && parsed.durationSeconds) {
-          value = {
-            key,
-            tags: parsed.tags ?? "",
-            text: parsed.text,
-            sampleRate: parsed.sampleRate,
-            durationSeconds: parsed.durationSeconds,
-            ideal: parsed.ideal === true,
-          };
-        }
-      }
-    } catch (err) {
-      console.warn(`[omnivoice] failed to read voice profile "${key}": ${String(err)}`);
-    }
-    this.voiceProfiles.set(key, value);
-    return value;
-  }
-
-  /** Raw Float32 LE reference samples as base64, ready for `refPcm`. */
-  private readVoiceProfilePcm(key: string): string | null {
-    try {
-      const { pcm } = this.voiceProfilePaths(key);
-      return existsSync(pcm) ? readFileSync(pcm).toString("base64") : null;
-    } catch {
-      return null;
-    }
-  }
-
-  private saveVoiceProfile(
-    key: string,
-    tags: string,
-    samples: Float32Array,
-    sampleRate: number,
-    text: string,
-    durationSeconds: number,
-    ideal: boolean,
-  ): void {
-    mkdirSync(this.voiceProfileDir(), { recursive: true });
-    const { json, pcm } = this.voiceProfilePaths(key);
-    writeFileSync(pcm, Buffer.from(samples.buffer, samples.byteOffset, samples.byteLength));
-    const meta: VoiceProfileReference = { key, tags, text, sampleRate, durationSeconds, ideal };
-    writeFileSync(json, JSON.stringify(meta, null, 2));
-    this.voiceProfiles.set(key, meta);
-  }
-
-  /**
-   * Offers a freshly generated recording as the reference for `key`. Keeps the
-   * clip closest to the ideal 10–15 s window; once one lands inside that window
-   * the profile is locked and later recordings are ignored.
-   */
-  private considerVoiceProfile(key: string, tags: string, wavBytes: Uint8Array, text: string): void {
-    const current = this.loadVoiceProfile(key);
-    if (current?.ideal) return;
-    const decoded = decodeWav(wavBytes);
-    if (!decoded || decoded.samples.length === 0 || decoded.sampleRate <= 0) return;
-    const durationSeconds = decoded.samples.length / decoded.sampleRate;
-    if (!shouldReplaceVoiceReference(current?.durationSeconds ?? null, durationSeconds)) return;
-    const ideal = voiceProfileFit(durationSeconds) === 0;
-    try {
-      this.saveVoiceProfile(key, tags, decoded.samples, decoded.sampleRate, text, durationSeconds, ideal);
-      console.log(
-        `[omnivoice] voice profile ${ideal ? "locked" : "updated"} "${tags || "auto"}" (${durationSeconds.toFixed(2)}s)`,
-      );
-    } catch (err) {
-      console.warn(`[omnivoice] failed to save voice profile "${key}": ${String(err)}`);
-    }
-  }
-
-  /**
-   * Swaps a design/auto request onto a stored clone reference, so every
-   * recording for the same customization tags keeps the same voice. Clone
-   * requests already carry their own reference and are returned untouched.
-   */
-  private withVoiceProfile(request: OmniVoiceRequest): OmniVoiceRequest {
-    if (!request.useVoiceReference || request.mode === "clone") return request;
-    const key = voiceProfileKey(request.instruct);
-    const reference = this.loadVoiceProfile(key);
-    const pcmBase64 = reference ? this.readVoiceProfilePcm(key) : null;
-    if (!reference || !pcmBase64) return request;
-    return {
-      ...request,
-      mode: "clone",
-      instruct: undefined,
-      refPcm: { base64: pcmBase64, sampleRate: reference.sampleRate },
-      refText: reference.text,
-    };
-  }
-
   async generate(request: OmniVoiceRequest): Promise<OmniVoiceResponse> {
-    // The profile key comes from the caller's tags, before the request is
-    // swapped onto a stored clone reference (which clears `instruct`).
-    const profileKey = voiceProfileKey(request.instruct);
-    const effective = this.withVoiceProfile(request);
-    const cacheKey = effective.text.trim();
-    const fingerprint = omniVoiceFingerprint(effective);
+    const cacheKey = request.text.trim();
+    const fingerprint = omniVoiceFingerprint(request);
     const cached = this.ttsCache.get(cacheKey, fingerprint);
     if (cached) return { ok: true, wavBase64: cached.wavBase64, ms: 0, cached: true };
     if (this.current) return { ok: false, error: "A generation is already running." };
@@ -274,13 +142,13 @@ export class OmniVoiceManager {
 
       let refWav: string | undefined;
       let refTextPath: string | undefined;
-      if (effective.mode === "clone" && effective.refPcm && effective.refText?.trim()) {
+      if (request.mode === "clone" && request.refPcm && request.refText?.trim()) {
         refWav = join(dir, "ref.wav");
         refTextPath = join(dir, "ref.txt");
-        await writeFile(refWav, encodeWav16(base64ToFloat32(effective.refPcm.base64), effective.refPcm.sampleRate));
-        await writeFile(refTextPath, effective.refText.trim());
+        await writeFile(refWav, encodeWav16(base64ToFloat32(request.refPcm.base64), request.refPcm.sampleRate));
+        await writeFile(refTextPath, request.refText.trim());
       }
-      const args = buildTtsArgs(effective, { model: base, codec, output, refWav, refTextPath });
+      const args = buildTtsArgs(request, { model: base, codec, output, refWav, refTextPath });
 
       const started = performance.now();
       // Candidates in preference order (GPU build first). One that can't start
@@ -301,7 +169,7 @@ export class OmniVoiceManager {
         // Writing can raise EPIPE when the binary can't start; the exit code
         // (or the spawn error) below is what decides whether to retry.
         proc.stdin?.on("error", () => {});
-        proc.stdin?.end(effective.text.trim());
+        proc.stdin?.end(request.text.trim());
         let code: number | null;
         try {
           [stdout, stderr, code] = await Promise.all([
@@ -338,13 +206,6 @@ export class OmniVoiceManager {
         return { ok: false, error: "omnivoice-tts finished but wrote no audio file." };
       }
       this.ttsCache.set(cacheKey, fingerprint, wavBytes);
-      // Grow the profile from what was just generated (a fresh design, or a
-      // clone of the existing reference), so the next recording in this profile
-      // benefits from the best-length reference so far. An explicit clone
-      // request carries its own reference and never seeds a profile.
-      if (request.useVoiceReference && request.mode !== "clone") {
-        this.considerVoiceProfile(profileKey, request.instruct?.trim() ?? "", wavBytes, effective.text.trim());
-      }
       return { ok: true, wavBase64: Buffer.from(wavBytes).toString("base64"), ms: Math.round(performance.now() - started) };
     } catch (err) {
       return { ok: false, error: err instanceof Error ? err.message : String(err) };

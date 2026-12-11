@@ -79,7 +79,7 @@ and `npm run demo:scoring` build it first, then run the demo on Node.
 | --- | --- | --- |
 | `modelsDir` | `<assetsDir>/models` | all model weights, one folder per model (`minion/`, `omnivoice/`, `needle3/`, `whistle/`) |
 | `cactusModelsDir` | `modelsDir` | parent of the `needle3/` and `whistle/` weight folders |
-| `omnivoiceDir` | `<assetsDir>/omnivoice` | voice profiles, TTS cache, hand-built binary |
+| `omnivoiceDir` | `<assetsDir>/omnivoice` | TTS cache, hand-built binary |
 | `runtimeDir` | `<assetsDir>/runtime` | unpacked runtime archive (packaged apps) |
 | `runtimeArchive` | none | tar produced by `packRuntime` (packaged apps) |
 

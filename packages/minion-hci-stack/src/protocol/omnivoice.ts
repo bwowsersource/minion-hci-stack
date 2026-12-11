@@ -18,12 +18,6 @@ export type OmniVoiceRequest = {
   /** Language label, e.g. "English". */
   language?: string;
   steps?: number;
-  /**
-   * Reuse (and grow) a persistent voice reference for this request's design
-   * tags, so repeated recordings share one voice. Ignored in clone mode, where
-   * the caller already supplied the reference. Defaults to on in minion-voice.
-   */
-  useVoiceReference?: boolean;
 };
 
 export type OmniVoiceResponse =
@@ -57,58 +51,6 @@ export function omniVoiceFingerprint(
     request.refText?.trim() ?? "",
     request.refPcm ? `${request.refPcm.sampleRate}:${hashString(request.refPcm.base64)}` : "",
   ].join("|");
-}
-
-/**
- * A voice reference is only useful in a roughly 10–15 second window (enough
- * prosody to clone, short enough for the model).
- */
-export const VOICE_PROFILE_MIN_SECONDS = 10;
-export const VOICE_PROFILE_MAX_SECONDS = 15;
-
-/** The profile used when a request carries no design tags (auto mode). */
-export const DEFAULT_VOICE_PROFILE_KEY = "auto";
-
-/**
- * How far a recording's duration is from the ideal voice-reference window:
- * `0` when it lands inside the 10–15 s range, larger the further away it is.
- */
-export function voiceProfileFit(durationSeconds: number): number {
-  if (!Number.isFinite(durationSeconds) || durationSeconds <= 0) return Number.POSITIVE_INFINITY;
-  if (durationSeconds < VOICE_PROFILE_MIN_SECONDS) return VOICE_PROFILE_MIN_SECONDS - durationSeconds;
-  if (durationSeconds > VOICE_PROFILE_MAX_SECONDS) return durationSeconds - VOICE_PROFILE_MAX_SECONDS;
-  return 0;
-}
-
-/**
- * Whether a freshly generated recording should replace the current reference
- * for its profile. Picks the clip closest to the ideal window and locks once a
- * recording lands inside it ("once that condition is met, don't change it").
- */
-export function shouldReplaceVoiceReference(
-  currentDurationSeconds: number | null,
-  candidateDurationSeconds: number,
-): boolean {
-  if (currentDurationSeconds !== null && voiceProfileFit(currentDurationSeconds) === 0) return false;
-  const candidateFit = voiceProfileFit(candidateDurationSeconds);
-  if (candidateFit === 0) return true;
-  const currentFit =
-    currentDurationSeconds === null ? Number.POSITIVE_INFINITY : voiceProfileFit(currentDurationSeconds);
-  return candidateFit < currentFit;
-}
-
-/**
- * The unique identifier of a voice profile: the customization tags the caller
- * chose, concatenated and normalized so "Female, Low Pitch" and
- * "female , low  pitch" share one reference recording. Tag order is ignored and
- * an empty tag list (auto mode) still gets its own default profile.
- */
-export function voiceProfileKey(instruct: string | undefined): string {
-  const tags = (instruct ?? "")
-    .split(",")
-    .map((tag) => tag.trim().toLowerCase().replace(/\s+/g, " "))
-    .filter((tag) => tag.length > 0);
-  return [...new Set(tags)].sort().join(",") || DEFAULT_VOICE_PROFILE_KEY;
 }
 
 /**

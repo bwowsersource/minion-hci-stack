@@ -13,7 +13,7 @@ export type StackConfig = {
   modelsDir?: string;
   /** Parent of the Needle / Whistle folders (<cactusModelsDir>/needle3, /whistle). Default: modelsDir. */
   cactusModelsDir?: string;
-  /** OmniVoice voice profiles, TTS cache and a locally built `omnivoice-tts`. Default <assetsDir>/omnivoice. */
+  /** OmniVoice TTS cache and a locally built `omnivoice-tts`. Default <assetsDir>/omnivoice. */
   omnivoiceDir?: string;
   /** Where a packaged build's runtime archive is unpacked. Default <assetsDir>/runtime. */
   runtimeDir?: string;

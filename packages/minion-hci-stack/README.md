@@ -59,7 +59,7 @@ Vectors are unit length, so Cosine and Dot rank the same.
 | --- | --- | --- |
 | `modelsDir` | `<assetsDir>/models` | model weights, one folder per model |
 | `cactusModelsDir` | `modelsDir` | parent of the `needle3/` and `whistle/` folders |
-| `omnivoiceDir` | `<assetsDir>/omnivoice` | voice profiles, TTS cache, hand-built binary |
+| `omnivoiceDir` | `<assetsDir>/omnivoice` | TTS cache, hand-built binary |
 | `runtimeDir` | `<assetsDir>/runtime` | unpacked runtime archive (packaged apps) |
 | `runtimeArchive` | none | tar produced by `packRuntime` (packaged apps) |
 
